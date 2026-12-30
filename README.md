@@ -1165,13 +1165,13 @@ flowchart LR
 | Limitation | Risk | Mitigation path |
 |------------|------|-----------------|
 | 📄 **Scene JSON is parsed without validation** | `loadSceneFromText` trusts the shape of the incoming object; a hostile or corrupt file can produce garbage components or throw deep inside the loader | Validate against a schema derived from the component registry before applying, and reject unknown `version` values |
-| 🎞️ **Replay recordings are trusted input** | `ReplayPlayer` invokes `InputManager` methods named by the recording's `method` field | Whitelist the eight `RECORDED_METHODS` names at load time rather than dispatching whatever string arrives |
+| 🎞️ **Replay payloads are only partially validated** | `ReplayPlayer` now accepts only the eight recorded input methods, but frame order and payload sizes still rely on well-formed recordings | Validate frame ranges and impose text, frame, event and payload-size limits before replaying files from untrusted sources |
 | 🖼️ **Assets are loaded by URL with no integrity check** | `AssetManager` fetches whatever `assetBaseUrl` resolves to | Add Subresource Integrity hashes or serve assets same-origin only |
 | 🧮 **No resource ceiling on entity creation** | A scene file describing millions of entities will exhaust memory before hitting `MAX_ENTITIES` | Impose a configurable entity budget in the deserialiser |
 | 🕳️ **`opaque` schema fields round-trip arbitrary JSON** | A deeply nested opaque field can be used as a payload carrier or a memory amplifier | Bound depth and size in `snapshotComponent` |
 | 🌐 **The editor renders entity and component names into the DOM** | A scene file with hostile names is a stored-XSS vector if the panels ever interpolate HTML rather than setting text | Audit `scene-tree.js` and `inspector.js` to guarantee `textContent`-only writes, and add a test for it |
 | 🔓 **No Content Security Policy in the example pages** | Each `examples/*/index.html` ships without a CSP meta tag | Add a restrictive `default-src 'self'` policy to the example and docs-site shells |
-| 🧰 **No supply-chain scanning in CI** | The workflow runs lint, typecheck, tests and builds, but no `npm audit` or SCA step | Add an audit job, or Dependabot, to the existing three-job workflow |
+| 🧰 **Dependency scan only fails on high severity** | CI runs `npm audit --audit-level=high`; lower-severity advisories do not fail this step | Review lower-severity advisories regularly and use a lockfile-aware scanner for policy enforcement |
 
 ---
 
@@ -1529,8 +1529,8 @@ Recorded on 2026-08-06 in HeadlessChrome 151 with 20 warm-up frames and 120 meas
 
 | Category | Issue | Status |
 |----------|-------|--------|
-| 📚 **Missing documentation source** | `docs/` and `docs/adr/` exist but are empty. `docs-site/src/docs.js` imports twelve markdown files from them with Vite's `?raw` suffix, so `npm run docs:dev` and `npm run docs:build` cannot currently resolve their imports | ⚠️ Open — restore or write `SPEC.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `BENCHMARKS.md` and ADRs 0001 through 0008 |
-| 🔗 **Dangling README links** | Source comments and the previous README referenced `docs/SPEC.md`, `docs/ROADMAP.md`, `docs/BENCHMARKS.md` and eight ADRs by path; those targets are absent | ⚠️ Open — same fix as above |
+| 📚 **Documentation source recovery** | The twelve sources consumed by `docs-site` were absent and have now been reconstructed from the implementation and this README | ✅ Files restored; keep these concise records synchronized with code. ADR text is a reconstruction, not recovered historical decision text |
+| 🔗 **Documentation links** | The root README and source comments link to `docs/SPEC.md`, `docs/ROADMAP.md`, `docs/BENCHMARKS.md` and eight ADRs | ✅ Targets now exist; verify links when documentation moves |
 | 🖥️ **Benchmarks are software-rendered** | The captured Canvas2D-vs-WebGL2 numbers come from a headless browser with no GPU, so absolute FPS understates real hardware | ➕ Intentional — the honest caveat is stated with the numbers; draw-call counts remain hardware-independent |
 | 🧵 **Single-threaded only** | No Web Worker offloading for physics or asset decoding | ➕ Intentional — worker boundaries would compromise the "plain ESM, no build step" property |
 | 🗺️ **No spatial hashing alternative** | The broadphase is quadtree-only; a uniform grid is faster for evenly distributed same-size bodies | ⚠️ Open — the `Quadtree` interface is narrow enough to make a second implementation additive |
@@ -1543,7 +1543,7 @@ Recorded on 2026-08-06 in HeadlessChrome 151 with 20 warm-up frames and 120 meas
 | ♿ **The editor has no accessibility pass** | Panels are mouse- and keyboard-shortcut-driven with no announced roles or focus management audit | ⚠️ Open — the shortcut layer in `shortcuts.js` is the natural place to start |
 
 > [!TIP]
-> The single highest-value fix is **restoring the `docs/` markdown sources**. It is the one gap that currently breaks a shipped npm script (`docs:dev` / `docs:build`), invalidates a whole workspace (`docs-site`), and makes eight referenced architecture decisions unreadable. Every other item on this list is a scoped feature; this one is a broken build target.
+> The highest-value remaining work is **validating untrusted scene data** with a schema and resource limits. The documentation sources are present again, but their build still needs verification in an unrestricted CI environment.
 
 </details>
 
