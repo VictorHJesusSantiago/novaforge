@@ -49,6 +49,42 @@ const RECORDED_METHODS = [
   'pushGamepadState',
 ];
 
+const RECORDED_METHOD_SET = new Set(RECORDED_METHODS);
+
+/**
+ * Validate the untrusted parts of a replay before they can dispatch against an InputManager.
+ * @param {unknown} value
+ * @returns {Recording}
+ */
+function validateRecording(value) {
+  if (value === null || typeof value !== 'object') {
+    throw new TypeError('Replay recording must be an object');
+  }
+
+  const recording = /** @type {Recording} */ (value);
+  if (recording.version > REPLAY_FORMAT_VERSION) {
+    throw new Error(
+      `ReplayPlayer: recording format v${recording.version} is newer than this build understands (v${REPLAY_FORMAT_VERSION})`,
+    );
+  }
+  if (!Array.isArray(recording.timestamps) || !Array.isArray(recording.events)) {
+    throw new TypeError('Replay recording must contain timestamps and events arrays');
+  }
+
+  for (const event of recording.events) {
+    if (
+      event === null
+      || typeof event !== 'object'
+      || !RECORDED_METHOD_SET.has(event.method)
+      || !Array.isArray(event.args)
+    ) {
+      throw new TypeError('Replay recording contains an unsupported input event');
+    }
+  }
+
+  return recording;
+}
+
 export class ReplayRecorder {
   /**
    * @param {import('@novaforge/input').InputManager} input the instance to record — typically
@@ -130,11 +166,7 @@ export class ReplayPlayer {
    * @throws {Error} if the recording's format version is newer than this build understands
    */
   constructor(input, recording) {
-    if (recording.version > REPLAY_FORMAT_VERSION) {
-      throw new Error(
-        `ReplayPlayer: recording format v${recording.version} is newer than this build understands (v${REPLAY_FORMAT_VERSION})`,
-      );
-    }
+    recording = validateRecording(recording);
 
     /** @type {import('@novaforge/input').InputManager} */
     this.input = input;
@@ -182,5 +214,5 @@ export class ReplayPlayer {
  * @returns {Recording}
  */
 export function parseRecording(text) {
-  return JSON.parse(text);
+  return validateRecording(JSON.parse(text));
 }

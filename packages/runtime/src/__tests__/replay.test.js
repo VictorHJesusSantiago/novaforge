@@ -195,4 +195,16 @@ describe('deterministic playback', () => {
       () => new ReplayPlayer(game.input, { version: 999, timestamps: [], events: [] }),
     ).toThrow(/999/);
   });
+
+  it('rejects recording methods outside the input event API', () => {
+    const game = new Game({ physics: false });
+    const untrusted = {
+      version: 1,
+      timestamps: [16.7],
+      events: [{ frame: 1, method: 'update', args: [] }],
+    };
+
+    expect(() => new ReplayPlayer(game.input, untrusted)).toThrow(/unsupported input event/);
+    expect(() => parseRecording(JSON.stringify(untrusted))).toThrow(/unsupported input event/);
+  });
 });
